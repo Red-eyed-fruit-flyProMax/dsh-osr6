@@ -13,11 +13,21 @@
 #
 # 做四件事：下载 → 解压到本地 → 写进 DSH 配置 → 建依赖链接。
 
-param(
-    [string]$Profile = '',
-    [string]$Dest = '',
-    [switch]$NoPnpm
-)
+# 注意：不能用 param() 块 —— 通过 `irm ... | iex` 管道执行时 param 会被判为语法错误。
+# 这里手动解析参数，两种调用方式都支持：
+#   powershell -File install.ps1 -Profile X -Dest Y -NoPnpm
+#   irm ... | iex          （此时没有参数，全部用默认值）
+$ProfileDir = ''
+$DestDir = ''
+$NoPnpmFlag = $false
+for ($i = 0; $i -lt $args.Count; $i++) {
+    $a = [string]$args[$i]
+    if ($a -eq '-Profile' -and $i + 1 -lt $args.Count) { $ProfileDir = [string]$args[$i + 1]; $i++ }
+    elseif ($a -eq '-Dest' -and $i + 1 -lt $args.Count) { $DestDir = [string]$args[$i + 1]; $i++ }
+    elseif ($a -eq '-NoPnpm') { $NoPnpmFlag = $true }
+    elseif ($a -like '-Profile=*') { $ProfileDir = $a.Substring(9) }
+    elseif ($a -like '-Dest=*') { $DestDir = $a.Substring(6) }
+}
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
@@ -43,16 +53,16 @@ if ($here -and (Test-Path (Join-Path $here 'package.json')) -and (Test-Path (Joi
     $localMode = $true
 }
 
-if (-not $Dest) {
-    $Dest = Join-Path $env:LOCALAPPDATA ('DSH-plugins\' + $pkgName)
+if (-not $DestDir) {
+    $DestDir = Join-Path $env:LOCALAPPDATA ('DSH-plugins\' + $pkgName)
 }
 
 if ($localMode) {
     Say ("  源: 本地目录 " + $here) 'DarkGray'
-    if (-not (Test-Path $Dest)) { New-Item -ItemType Directory -Path $Dest -Force | Out-Null }
-    if ((Resolve-Path $here).Path -ne (Resolve-Path $Dest).Path) {
-        Copy-Item (Join-Path $here '*') $Dest -Recurse -Force
-        Ok ("复制到 " + $Dest)
+    if (-not (Test-Path $DestDir)) { New-Item -ItemType Directory -Path $DestDir -Force | Out-Null }
+    if ((Resolve-Path $here).Path -ne (Resolve-Path $DestDir).Path) {
+        Copy-Item (Join-Path $here '*') $DestDir -Recurse -Force
+        Ok ("复制到 " + $DestDir)
     } else {
         Ok "已就位（源和目标是同一个目录）"
     }
@@ -96,15 +106,15 @@ if ($localMode) {
     $inner = Get-ChildItem $tmp -Directory | Select-Object -First 1
     if (-not $inner) { Fail "压缩包结构异常"; exit 1 }
 
-    if (-not (Test-Path $Dest)) { New-Item -ItemType Directory -Path $Dest -Force | Out-Null }
-    Copy-Item (Join-Path $inner.FullName '*') $Dest -Recurse -Force
+    if (-not (Test-Path $DestDir)) { New-Item -ItemType Directory -Path $DestDir -Force | Out-Null }
+    Copy-Item (Join-Path $inner.FullName '*') $DestDir -Recurse -Force
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item $zip -Force -ErrorAction SilentlyContinue
-    Ok ("解压到 " + $Dest)
+    Ok ("解压到 " + $DestDir)
 }
 
 foreach ($f in @('package.json', 'index.js', 'client.js', 'helper.ps1', 'cordis.patch.yml')) {
-    if (-not (Test-Path (Join-Path $Dest $f))) { Fail ("缺少 " + $f); exit 1 }
+    if (-not (Test-Path (Join-Path $DestDir $f))) { Fail ("缺少 " + $f); exit 1 }
 }
 
 # ---------------- 2. 找 DSH 配置目录 ----------------
@@ -118,7 +128,7 @@ function Test-ProfileDir($path) {
     } catch { return $false }
 }
 
-if (-not $Profile) {
+if (-not $ProfileDir) {
     $candidates = @()
     if ($env:DSH_PROFILE_DIR) { $candidates += $env:DSH_PROFILE_DIR }
     foreach ($root in @($env:USERPROFILE, $env:APPDATA, $env:LOCALAPPDATA)) {
@@ -139,30 +149,30 @@ if (-not $Profile) {
         }
     }
     foreach ($c in ($candidates | Select-Object -Unique)) {
-        if (Test-ProfileDir $c) { $Profile = $c; break }
+        if (Test-ProfileDir $c) { $ProfileDir = $c; break }
     }
 }
 
-if (-not $Profile -or -not (Test-ProfileDir $Profile)) {
+if (-not $ProfileDir -or -not (Test-ProfileDir $ProfileDir)) {
     Warn "没自动找到 DSH 配置目录。"
     Say ""
     Say "  手动指定后重跑（把路径换成你的配置目录）：" 'Cyan'
     Say ("    powershell -ExecutionPolicy Bypass -File install.ps1 -Profile `"D:\你的\profiles\desktop`"") 'White'
     Say ""
     Say "  插件文件已经放好，也可以让 DSH 里的 AI 执行：" 'Cyan'
-    Say ("    install_bundle  target = link:" + ($Dest -replace '\\', '/')) 'White'
+    Say ("    install_bundle  target = link:" + ($DestDir -replace '\\', '/')) 'White'
     Say ""
     exit 2
 }
-Ok ("配置目录 " + $Profile)
+Ok ("配置目录 " + $ProfileDir)
 
 # ---------------- 3. 写进 profile 的 package.json ----------------
-$profilePkgPath = Join-Path $Profile 'package.json'
+$profilePkgPath = Join-Path $ProfileDir 'package.json'
 $backup = $profilePkgPath + '.bak-osr6-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
 Copy-Item $profilePkgPath $backup -Force
 Say ("  已备份 " + (Split-Path $backup -Leaf)) 'DarkGray'
 
-$linkPath = $Dest -replace '\\', '/'
+$linkPath = $DestDir -replace '\\', '/'
 $json = Get-Content $profilePkgPath -Raw -Encoding UTF8 | ConvertFrom-Json
 
 if (-not $json.dependencies) {
@@ -223,13 +233,13 @@ if ($changed) {
 }
 
 # ---------------- 4. 建依赖链接 ----------------
-$nodeModules = Join-Path $Profile 'node_modules'
+$nodeModules = Join-Path $ProfileDir 'node_modules'
 $targetLink = Join-Path $nodeModules $pkgName
-$usePnpm = (-not $NoPnpm) -and (Get-Command pnpm -ErrorAction SilentlyContinue)
+$usePnpm = (-not $NoPnpmFlag) -and (Get-Command pnpm -ErrorAction SilentlyContinue)
 
 if ($usePnpm) {
     Say "  跑 pnpm install ..." 'DarkGray'
-    Push-Location $Profile
+    Push-Location $ProfileDir
     try {
         & pnpm install --silent 2>&1 | Out-Null
         Ok "pnpm install 完成"
@@ -248,7 +258,7 @@ if (-not $usePnpm) {
         if ($item.LinkType) { Remove-Item $targetLink -Force }
         else { Remove-Item $targetLink -Recurse -Force }
     }
-    cmd /c mklink /J "$targetLink" "$Dest" | Out-Null
+    cmd /c mklink /J "$targetLink" "$DestDir" | Out-Null
     if (Test-Path $targetLink) { Ok ("已建立目录链接 " + $targetLink) }
     else { Warn "建立链接失败，请让 DSH 里的 AI 执行 install_bundle" }
 }
@@ -259,8 +269,8 @@ Say "  装好了。" 'Green'
 Say "  下一步：重启 DSH（完全退出再打开），侧边栏会出现「外接躯体」面板。" 'Cyan'
 Say ""
 Say "  检查清单：" 'Cyan'
-Say ("    插件目录   " + $Dest) 'White'
-Say ("    配置目录   " + $Profile) 'White'
+Say ("    插件目录   " + $DestDir) 'White'
+Say ("    配置目录   " + $ProfileDir) 'White'
 Say ("    配置备份   " + (Split-Path $backup -Leaf)) 'DarkGray'
 Say ""
 Say "  注意：一个 COM 口同时只能被一个程序占用。" 'DarkYellow'
