@@ -1246,7 +1246,7 @@ export function apply(ctx, config = {}) {
         handler: async (req, res) => {
           try {
             if (req.method !== 'POST') {
-              send(res, 200, { ok: true, mode: state.mode, fixed: state.fixed })
+              send(res, 200, { ok: true, mode: state.mode, fixed: state.fixed, pool: state.pool })
               return
             }
             const body = await readBody(req)
@@ -1265,7 +1265,7 @@ export function apply(ctx, config = {}) {
               ? '模式：固定＋随机（固定 ' + (fixedLabel === '' ? '未选' : fixedLabel)
                 + '；候选 ' + (poolLabel === '' ? '空' : poolLabel) + '）'
               : '模式：全随机'
-            send(res, 200, { ok: true, mode: state.mode, fixed: state.fixed, message })
+            send(res, 200, { ok: true, mode: state.mode, fixed: state.fixed, pool: state.pool, message })
           } catch (error) {
             send(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) })
           }

@@ -120,6 +120,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [picked, setPicked] = useState([])
       const [fixedSel, setFixedSel] = useState(null)
+      const editGuard = React.useRef(0)
       const [kwStart, setKwStart] = useState('')
       const [kwStop, setKwStop] = useState('')
       const [kwFaster, setKwFaster] = useState('')
@@ -237,8 +238,10 @@ window.__ModuleLoader__.load({
       }, [status])
 
       // 固定模式：固定项与候选池跟着服务端走；随机模式：跟随当前运行的组合。
+      // 刚点过的 2.5 秒内不回写本地，否则 1.5 秒一次的 status 轮询会把刚选的清掉。
       useEffect(() => {
         if (status?.mode === 'fixed') {
+          if (Date.now() - editGuard.current < 2500) return
           const fixed = Array.isArray(status?.fixed) ? status.fixed : []
           setFixedSel((prev) => (prev === (fixed[0] ?? null) ? prev : (fixed[0] ?? null)))
           const pool = Array.isArray(status?.pool) ? status.pool : []
@@ -253,11 +256,34 @@ window.__ModuleLoader__.load({
 
       const mode = status?.mode === 'fixed' ? 'fixed' : 'random'
       const setMode = (next) => {
-        act('mode', { mode: next, fixed: picked })
+        editGuard.current = Date.now()
+        act('mode', {
+          mode: next,
+          fixed: fixedSel === null ? [] : [fixedSel],
+          pool: picked,
+        })
       }
 
       const togglePick = (id) => {
         setPicked((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : prev.concat([id]).slice(0, 3)))
+      }
+
+      // 固定项：单选，点一下选中、再点取消；改动立刻写回服务端。
+      const chooseFixed = (id) => {
+        const next = fixedSel === id ? null : id
+        editGuard.current = Date.now()
+        setFixedSel(next)
+        act('mode', { mode: 'fixed', fixed: next === null ? [] : [next], pool: picked })
+      }
+
+      // 候选池：多选，同样立刻写回，避免轮询把选择清掉。
+      const togglePool = (id) => {
+        const next = picked.includes(id)
+          ? picked.filter((item) => item !== id)
+          : picked.concat([id]).slice(0, 3)
+        editGuard.current = Date.now()
+        setPicked(next)
+        act('mode', { mode: 'fixed', fixed: fixedSel === null ? [] : [fixedSel], pool: next })
       }
 
       useEffect(() => {
@@ -467,7 +493,7 @@ window.__ModuleLoader__.load({
                   style: styles.btn(fixedSel === motion.id ? 'pri' : undefined),
                   disabled: busy,
                   title: '单击设为固定项，再点一次取消',
-                  onClick: () => setFixedSel((prev) => (prev === motion.id ? null : motion.id)),
+                  onClick: () => chooseFixed(motion.id),
                 }, motion.label)),
                 h('span', { style: styles.label }, fixedSel === null ? '未选' : '一条'),
               ),
@@ -478,7 +504,7 @@ window.__ModuleLoader__.load({
                   style: styles.btn(picked.includes(motion.id) ? 'pri' : undefined),
                   disabled: busy,
                   title: '选进候选池，运行时从这里随机挑一条',
-                  onClick: () => togglePick(motion.id),
+                  onClick: () => togglePool(motion.id),
                   onDoubleClick: () => act('start', { combo: [motion.id] }),
                 }, motion.label)),
                 h('span', { style: styles.label }, '已选 ' + picked.length + ' 条'),
