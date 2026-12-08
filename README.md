@@ -79,6 +79,16 @@ install_bundle  target = link:C:/DSH-plugins/dsh-osr6ai2
 | `status` | 播报当前状态 |
 | `switch` | 换一组随机轨迹 |
 
+内置默认只有 `开始` 和 `停` 两个词，其余四组留空，装好能跑通即可。
+
+想要一份完整的写法示例：
+
+```bash
+cp body2-keywords.example.json body2-keywords.json
+```
+
+`body2-keywords.json` 放你自己的词，已经在 `.gitignore` 里排除，不会被提交。
+
 规则：
 
 - 组内是字符串数组
