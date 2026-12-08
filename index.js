@@ -278,8 +278,13 @@ export function apply(ctx, config = {}) {
       const finish = (ok) => {
         if (settled) return
         settled = true
-        if (ok) resolve(true)
-        else reject(new Error(message || '串口打开失败'))
+        if (ok) {
+          // 每次连上都先回中：设备可能停在上一次断开时的位置。
+          writeHome(400)
+          resolve(true)
+        } else {
+          reject(new Error(message || '串口打开失败'))
+        }
       }
       proc.stdout.setEncoding('utf8')
       proc.stdout.on('data', (chunk) => {
@@ -310,6 +315,19 @@ export function apply(ctx, config = {}) {
       })
       setTimeout(() => finish(false), 9000)
     })
+  }
+
+  // 一次性把六轴写回中位。串口一打开就调用，避免设备延续上一次断开时的位置。
+  function writeHome(ms) {
+    if (!isAlive()) return false
+    const iv = String(Math.max(50, Math.min(2000, Math.round(Number.isFinite(ms) ? ms : 400)))).padStart(3, '0')
+    const lines = AXES.map((key) => key + String(CENTER).padStart(4, '0') + 'I' + iv)
+    writeLines(['DSTOP'])
+    writeLines(lines)
+    lastFrame = lines
+    state.lastValues = { L0: CENTER, L1: CENTER, L2: CENTER, R0: CENTER, R1: CENTER, R2: CENTER }
+    for (const key of AXES) manual.values[key] = CENTER
+    return true
   }
 
   function writeLines(lines) {
@@ -875,7 +893,13 @@ export function apply(ctx, config = {}) {
 
   ctx.effect(() => () => {
     stopAutoTimer()
-    closeRelay()
+    if (isAlive()) {
+      writeHome(400)
+      // 留一点时间把回中帧写进串口再关，否则下次连上会停在歪的位置。
+      setTimeout(() => { closeRelay() }, 450)
+    } else {
+      closeRelay()
+    }
   }, 'body2 relay')
 
   ctx.effect(() => () => {
@@ -1046,7 +1070,8 @@ export function apply(ctx, config = {}) {
           manual.queued = null
           leaveManual()
           state.running = false
-          closeRelay()
+          writeHome(300)
+          setTimeout(() => { closeRelay() }, 400)
           auto.state = 'idle'
           message = '已断开'
           send(res, 200, { ok: true })
