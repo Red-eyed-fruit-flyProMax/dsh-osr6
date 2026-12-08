@@ -448,9 +448,11 @@ window.__ModuleLoader__.load({
               style: styles.btn(mode === 'fixed' ? 'pri' : undefined),
               disabled: busy,
               onClick: () => setMode('fixed'),
-            }, '固定＋随机'),
+            }, '我的选择'),
             h('span', { style: styles.label },
-              mode === 'fixed' ? '选几条固定动作，运行时会再随机补 1 条' : '随机两个（池子非空时只在池里抽）'),
+              mode === 'fixed'
+                ? '先在下面选几条，再决定是固定跑还是在里面随机'
+                : '随机两个（池子非空时只在池里抽）'),
           ),
 
           h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 } },
@@ -470,23 +472,29 @@ window.__ModuleLoader__.load({
                 style: styles.btn('pri'),
                 disabled: busy || picked.length === 0,
                 onClick: () => act('start', { fixed: picked }),
-              }, '▶ 固定＋随机')
+              }, '▶ 固定跑')
               : h('button', {
                 style: styles.btn('pri'),
                 disabled: busy,
                 onClick: () => act('start', { random: true }),
               }, '🎲 随机两个'),
-            h('button', {
-              style: styles.btn(),
-              disabled: busy || picked.length === 0,
-              onClick: () => act('start', { combo: picked }),
-            }, '▶ 只跑所选'),
+            mode === 'fixed'
+              ? h('button', {
+                style: styles.btn(),
+                disabled: busy || picked.length === 0,
+                onClick: () => act('start', { random: true }),
+              }, '🎲 在里面随机')
+              : h('button', {
+                style: styles.btn(),
+                disabled: busy || picked.length === 0,
+                onClick: () => act('start', { combo: picked }),
+              }, '▶ 只跑所选'),
             h('button', {
               style: styles.btn(),
               disabled: busy || picked.length === 0,
               onClick: () => act('favorites', { combo: picked }),
             }, '＋ 放进池子'),
-            h('span', { style: styles.label }, mode === 'fixed' ? '固定最多 2 条' : '可选 1–3 条'),
+            h('span', { style: styles.label }, mode === 'fixed' ? '最多选 3 条' : '可选 1–3 条'),
           ),
 
           (status?.favorites?.length ?? 0) > 0

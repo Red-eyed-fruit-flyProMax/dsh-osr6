@@ -274,6 +274,8 @@ export function apply(ctx, config = {}) {
         stdio: ['pipe', 'pipe', 'pipe'],
       })
       child = proc
+      // 设备被拔掉 / helper 退出后，继续写 stdin 会抛 EPIPE 并炸掉宿主进程。
+      proc.stdin.on('error', () => { /* ignore EPIPE */ })
       let settled = false
       const finish = (ok) => {
         if (settled) return
@@ -547,20 +549,24 @@ export function apply(ctx, config = {}) {
       .slice(0, FAVORITE_MAX_AXES - 1)
   }
 
-  // 固定+随机：kept 是用户选定的，剩下从没选的轨迹里抽一条补上。
-  function pickFixedPlusRandom(exclude) {
+  // 在用户选中的轨迹里随机挑：够两条就挑两条，只有一条就跑那一条。
+  function pickFromSelected(exclude) {
     const banned = new Set(Array.isArray(exclude) ? exclude : [])
-    const fixed = state.fixed.filter((id) => MOTIONS[id] !== undefined)
-    if (fixed.length === 0) return pickRandomPair(exclude)
-    const remain = Object.keys(MOTIONS).filter((id) => !fixed.includes(id) && !banned.has(id))
-    const spare = remain.length > 0 ? remain[Math.floor(Math.random() * remain.length)] : null
-    const combo = spare === null ? fixed.slice() : fixed.concat([spare])
-    return combo.length > 0 ? combo.slice(0, FAVORITE_MAX_AXES) : pickRandomPair(exclude)
+    const selected = state.fixed
+      .filter((id) => MOTIONS[id] !== undefined)
+      .slice(0, FAVORITE_MAX_AXES)
+    if (selected.length === 0) return pickRandomPair(exclude)
+    if (selected.length === 1) return selected.slice()
+    const usable = selected.filter((id) => !banned.has(id))
+    const from = usable.length >= 2 ? usable : selected
+    const first = from[Math.floor(Math.random() * from.length)]
+    const rest = from.filter((id) => id !== first)
+    return [first, rest[Math.floor(Math.random() * rest.length)]]
   }
 
   // 池子非空时只在池里抽，池空退回全量随机。
   function pickPair(exclude) {
-    if (state.mode === 'fixed') return pickFixedPlusRandom(exclude)
+    if (state.mode === 'fixed') return pickFromSelected(exclude)
     const banned = new Set(Array.isArray(exclude) ? exclude : [])
     const bannedKey = [...banned].sort().join('+')
     if (favorites.length > 0) {
@@ -1152,8 +1158,12 @@ export function apply(ctx, config = {}) {
             if (Array.isArray(body.fixed)) {
               state.fixed = normalizeFixed(body.fixed)
               state.mode = 'fixed'
-              const combo = pickFixedPlusRandom()
-              message = '固定＋随机：' + combo.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' + ')
+              if (state.fixed.length === 0) {
+                send(res, 400, { ok: false, error: '没选任何轨迹' })
+                return
+              }
+              const combo = state.fixed.slice()
+              message = '固定：' + combo.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' + ')
               const ok = await startMotion('combo', 'panel', combo)
               send(res, ok ? 200 : 500, { ok, combo, message })
               return
@@ -1221,9 +1231,9 @@ export function apply(ctx, config = {}) {
               state.fixed = normalizeFixed(body.fixed)
             }
             message = state.mode === 'fixed'
-              ? '模式：固定＋随机' + (state.fixed.length > 0
-                ? '（固定 ' + state.fixed.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' + ') + '）'
-                : '（还没选固定动作）')
+              ? '模式：我的选择' + (state.fixed.length > 0
+                ? '（已选 ' + state.fixed.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' + ') + '）'
+                : '（还没选轨迹）')
               : '模式：全随机'
             send(res, 200, { ok: true, mode: state.mode, fixed: state.fixed, message })
           } catch (error) {
