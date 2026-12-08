@@ -11,6 +11,44 @@
 
 ---
 
+## 安装（一条命令）
+
+打开 PowerShell，粘贴这一行：
+
+```powershell
+irm https://raw.githubusercontent.com/Red-eyed-fruit-flyProMax/dsh-osr6/main/install.ps1 | iex
+```
+
+装好之后**完全退出 DSH 再打开**，侧边栏会出现「外接躯体」面板。
+
+脚本做四件事：下载仓库 → 解压到 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6ai2` → 写进 DSH 配置的 `package.json`（依赖 + bundles）→ 建依赖链接。改配置前会留一份 `package.json.bak-osr6-时间戳`。
+
+如果 raw.githubusercontent.com 打不开，用镜像：
+
+```powershell
+irm https://cdn.jsdelivr.net/gh/Red-eyed-fruit-flyProMax/dsh-osr6@main/install.ps1 | iex
+```
+
+### 手动安装（不想跑脚本）
+
+1. 下载仓库 zip，解压到 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6ai2`
+2. 在 DSH 里让 AI 执行：`install_bundle  target = link:<上面那个目录，斜杠用 />`
+3. 重启 DSH
+
+### 参数
+
+| 参数 | 作用 |
+|---|---|
+| `-Profile <目录>` | 自动找不到 DSH 配置目录时手动指定，例如 `D:\你的\profiles\desktop` |
+| `-Dest <目录>` | 插件落地目录，默认 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6ai2` |
+| `-NoPnpm` | 不跑 `pnpm install`，直接建目录链接 |
+
+### 卸载
+
+从 DSH 配置目录的 `package.json` 里删掉 `dependencies` 的 `dsh-osr6ai2`、`dsh.profile.bundles` 里的 `dsh-osr6ai2`，再删掉插件目录。
+
+---
+
 ## 环境要求
 
 | 项 | 要求 |
