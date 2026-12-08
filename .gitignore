@@ -1,0 +1,7 @@
+﻿node_modules/
+*.log
+*.zip
+body2-roleplay.json
+.DS_Store
+Thumbs.db
+__pycache__/

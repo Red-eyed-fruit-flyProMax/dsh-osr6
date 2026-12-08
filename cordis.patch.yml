@@ -1,0 +1,5 @@
+- insert:
+    - id: osr6ai2
+      name: 'dsh-osr6ai2'
+      config:
+        port: COM4
