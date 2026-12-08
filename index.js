@@ -61,6 +61,10 @@ export function apply(ctx, config = {}) {
     running: false,
     motion: 'sweep',
     combo: [],
+    // 'random' = 随机两个（池子非空时在池里抽）
+    // 'fixed'  = 我选中的固定动作 + 随机补一条
+    mode: 'random',
+    fixed: [],
     gear: DEFAULT_GEAR,
     phase: 0,
     lastTick: 0,
@@ -518,8 +522,27 @@ export function apply(ctx, config = {}) {
     return hit ? hit.id : null
   }
 
+  function normalizeFixed(input) {
+    const list = Array.isArray(input) ? input : []
+    return list
+      .filter((id, index, arr) => MOTIONS[id] !== undefined && arr.indexOf(id) === index)
+      .slice(0, FAVORITE_MAX_AXES - 1)
+  }
+
+  // 固定+随机：kept 是用户选定的，剩下从没选的轨迹里抽一条补上。
+  function pickFixedPlusRandom(exclude) {
+    const banned = new Set(Array.isArray(exclude) ? exclude : [])
+    const fixed = state.fixed.filter((id) => MOTIONS[id] !== undefined)
+    if (fixed.length === 0) return pickRandomPair(exclude)
+    const remain = Object.keys(MOTIONS).filter((id) => !fixed.includes(id) && !banned.has(id))
+    const spare = remain.length > 0 ? remain[Math.floor(Math.random() * remain.length)] : null
+    const combo = spare === null ? fixed.slice() : fixed.concat([spare])
+    return combo.length > 0 ? combo.slice(0, FAVORITE_MAX_AXES) : pickRandomPair(exclude)
+  }
+
   // 池子非空时只在池里抽，池空退回全量随机。
   function pickPair(exclude) {
+    if (state.mode === 'fixed') return pickFixedPlusRandom(exclude)
     const banned = new Set(Array.isArray(exclude) ? exclude : [])
     const bannedKey = [...banned].sort().join('+')
     if (favorites.length > 0) {
@@ -951,6 +974,8 @@ export function apply(ctx, config = {}) {
             favorites,
             favoriteId: currentFavoriteId(),
             favoriteLimit: FAVORITE_LIMIT,
+            mode: state.mode,
+            fixed: state.fixed,
           })
         },
       }), 'body2 status')
@@ -1099,6 +1124,15 @@ export function apply(ctx, config = {}) {
         handler: async (req, res) => {
           try {
             const body = await readBody(req)
+            if (Array.isArray(body.fixed)) {
+              state.fixed = normalizeFixed(body.fixed)
+              state.mode = 'fixed'
+              const combo = pickFixedPlusRandom()
+              message = '固定＋随机：' + combo.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' + ')
+              const ok = await startMotion('combo', 'panel', combo)
+              send(res, ok ? 200 : 500, { ok, combo, message })
+              return
+            }
             if (body.random === true) {
               const pair = pickPair(state.motion === 'combo' ? state.combo : [])
               const ok = await startMotion('combo', 'panel', pair)
@@ -1144,6 +1178,34 @@ export function apply(ctx, config = {}) {
           }
         },
       }), 'body2 gear')
+
+      httpCtx.effect(() => webServer.register({
+        kind: 'exact',
+        path: '/body2/api/mode',
+        handler: async (req, res) => {
+          try {
+            if (req.method !== 'POST') {
+              send(res, 200, { ok: true, mode: state.mode, fixed: state.fixed })
+              return
+            }
+            const body = await readBody(req)
+            if (typeof body.mode === 'string') {
+              state.mode = body.mode === 'fixed' ? 'fixed' : 'random'
+            }
+            if (Array.isArray(body.fixed)) {
+              state.fixed = normalizeFixed(body.fixed)
+            }
+            message = state.mode === 'fixed'
+              ? '模式：固定＋随机' + (state.fixed.length > 0
+                ? '（固定 ' + state.fixed.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' + ') + '）'
+                : '（还没选固定动作）')
+              : '模式：全随机'
+            send(res, 200, { ok: true, mode: state.mode, fixed: state.fixed, message })
+          } catch (error) {
+            send(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) })
+          }
+        },
+      }), 'body2 mode')
 
       httpCtx.effect(() => webServer.register({
         kind: 'exact',

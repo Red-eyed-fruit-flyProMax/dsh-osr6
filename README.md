@@ -129,6 +129,26 @@ cp body2-keywords.example.json body2-keywords.json
 
 ---
 
+## 两种模式
+
+面板上「模式」一行可以切：
+
+| 模式 | 行为 | 适合 |
+|---|---|---|
+| **全随机** | 随机两个动作；池子非空时只在池子里抽 | 想被意外到 |
+| **固定＋随机** | 你选中的 1–2 条固定不动，运行时再随机补 1 条 | 想要某种底子，但不想每次完全一样 |
+
+固定模式下面板多一个按钮：
+
+```
+▶ 固定＋随机    用选中的固定动作 + 随机补一条
+▶ 只跑所选      不补随机，严格按选中的跑
+```
+
+关键词里的「换模式」跟着当前模式走：全随机就换另一对，固定模式就只重抽那一条补位的。固定动作为空时，固定模式自动退回随机两个。
+
+---
+
 ## 偏好池
 
 7 条轨迹随机抽 2 条一共 21 种组合，靠「换模式」碰运气平均要按二十来下才遇到想要的。偏好池就是解决这个的：
@@ -147,7 +167,8 @@ cp body2-keywords.example.json body2-keywords.json
 |---|---|---|
 | GET | `/body2/api/favorites` | 读取池子 |
 | POST | `/body2/api/favorites` | `{combo:["sweep","twist"]}` 新增；`{use:"sweep+twist"}` 切换；`{delete:"sweep+twist"}` 删除；`{clear:true}` 清空 |
-| POST | `/body2/api/start` | `{combo:["sweep","sway"]}` 直接运行指定组合 |
+| POST | `/body2/api/start` | `{combo:["sweep","sway"]}` 直接运行指定组合；`{fixed:["sweep"]}` 按固定＋随机开跑 |
+| GET/POST | `/body2/api/mode` | `{mode:"fixed", fixed:["sweep"]}` 设置模式；不传则读取 |
 
 组合与顺序无关，`sweep+twist` 和 `twist+sweep` 是同一条。
 
