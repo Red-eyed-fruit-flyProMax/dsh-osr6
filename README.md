@@ -23,10 +23,18 @@ irm https://raw.githubusercontent.com/Red-eyed-fruit-flyProMax/dsh-osr6/main/ins
 
 脚本做四件事：下载仓库 → 解压到 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6ai2` → 写进 DSH 配置的 `package.json`（依赖 + bundles）→ 建依赖链接。改配置前会留一份 `package.json.bak-osr6-时间戳`。
 
-如果 raw.githubusercontent.com 打不开，用镜像：
+如果上面的地址打不开（`raw.githubusercontent.com` 在部分网络下会被 DNS 污染成 127.0.0.1），两条备选：
+
+镜像（jsDelivr）：
 
 ```powershell
 irm https://cdn.jsdelivr.net/gh/Red-eyed-fruit-flyProMax/dsh-osr6@main/install.ps1 | iex
+```
+
+兜底（不依赖 raw 域，直接下 zip 再跑）：
+
+```powershell
+$z="$env:TEMP\osr6.zip";$d="$env:TEMP\osr6-src";iwr https://codeload.github.com/Red-eyed-fruit-flyProMax/dsh-osr6/zip/refs/heads/main -OutFile $z;Expand-Archive $z $d -Force;& "$d\dsh-osr6-main\install.ps1"
 ```
 
 ### 手动安装（不想跑脚本）
