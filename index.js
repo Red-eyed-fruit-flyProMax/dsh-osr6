@@ -449,6 +449,94 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  // ---- preference pool: favourite motion combos, persisted next to the plugin ----
+  // 从 7 条轨迹里随机抽 2 条一共 21 种，靠"换模式"刷很痛苦。这里把常用组合存下来，
+  // 随机时优先在池里抽，面板上也能直接点。
+  const favoritesFile = path.join(here, 'body2-favorites.json')
+  const FAVORITE_LIMIT = 24
+  const FAVORITE_MAX_AXES = 3
+
+  function normalizeFavorites(input) {
+    const list = Array.isArray(input) ? input : []
+    const seen = new Set()
+    const out = []
+    for (const item of list) {
+      if (item === null || typeof item !== 'object') continue
+      const combo = Array.isArray(item.combo)
+        ? item.combo.filter((id, index, arr) => MOTIONS[id] !== undefined && arr.indexOf(id) === index)
+          .slice(0, FAVORITE_MAX_AXES)
+        : []
+      if (combo.length === 0) continue
+      const key = comboKey(combo)
+      if (seen.has(key)) continue
+      seen.add(key)
+      const id = typeof item.id === 'string' && item.id !== '' ? item.id.slice(0, 40) : key
+      const fallbackName = combo.map((name) => MOTIONS[name].label).join('+')
+      const name = typeof item.name === 'string' && item.name.trim() !== ''
+        ? item.name.trim().slice(0, 24)
+        : fallbackName
+      const gear = Number.isFinite(item.gear)
+        ? Math.max(0, Math.min(SPEED_GEARS.length - 1, Math.round(item.gear)))
+        : null
+      out.push({ id, name, combo, gear })
+      if (out.length >= FAVORITE_LIMIT) break
+    }
+    return out
+  }
+
+  function loadFavorites() {
+    try {
+      return normalizeFavorites(JSON.parse(readFileSync(favoritesFile, 'utf8')))
+    } catch {
+      return []
+    }
+  }
+
+  function persistFavorites(list) {
+    try {
+      writeFileSync(favoritesFile, JSON.stringify(list, null, 2), 'utf8')
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  let favorites = loadFavorites()
+
+  // 组合键与顺序无关：sweep+twist 和 twist+sweep 是同一条。
+  function comboKey(combo) {
+    return Array.isArray(combo) ? [...combo].sort().join('+') : ''
+  }
+
+  function favoriteById(id) {
+    return favorites.find((item) => item.id === id || comboKey(item.combo) === id) ?? null
+  }
+
+  function currentFavoriteId() {
+    if (state.motion !== 'combo' || !Array.isArray(state.combo) || state.combo.length === 0) return null
+    const hit = favorites.find((item) => comboKey(item.combo) === comboKey(state.combo))
+    return hit ? hit.id : null
+  }
+
+  // 池子非空时只在池里抽，池空退回全量随机。
+  function pickPair(exclude) {
+    const banned = new Set(Array.isArray(exclude) ? exclude : [])
+    const bannedKey = [...banned].sort().join('+')
+    if (favorites.length > 0) {
+      const others = favorites.filter((item) => comboKey(item.combo) !== bannedKey)
+      const pool = others.length > 0 ? others : favorites
+      const pick = pool[Math.floor(Math.random() * pool.length)]
+      return pick.combo.slice()
+    }
+    return pickRandomPair(exclude)
+  }
+
+  async function runFavorite(entry, phrase) {
+    if (entry === null) return false
+    if (Number.isFinite(entry.gear)) state.gear = entry.gear
+    return startMotion('combo', phrase ?? 'favorite', entry.combo)
+  }
+
   function startAutoConnect() {
     if (auto.state === 'searching') return
     auto.state = 'searching'
@@ -712,11 +800,11 @@ export function apply(ctx, config = {}) {
         const current = state.motion === 'combo'
           ? state.combo
           : (MOTIONS[state.motion] !== undefined ? [state.motion] : [])
-        await startMotion('combo', 'switch-keyword', pickRandomPair(current))
+        await startMotion('combo', 'switch-keyword', pickPair(current))
         return
       }
       case 'start':
-        await startMotion('combo', 'start-keyword', pickRandomPair())
+        await startMotion('combo', 'start-keyword', pickPair())
         return
       default:
     }
@@ -860,6 +948,9 @@ export function apply(ctx, config = {}) {
             axes: AXES,
             motions: Object.entries(MOTIONS).map(([id, spec]) => ({ id, label: spec.label })),
             keywords,
+            favorites,
+            favoriteId: currentFavoriteId(),
+            favoriteLimit: FAVORITE_LIMIT,
           })
         },
       }), 'body2 status')
@@ -1009,9 +1100,21 @@ export function apply(ctx, config = {}) {
           try {
             const body = await readBody(req)
             if (body.random === true) {
-              const pair = pickRandomPair(state.motion === 'combo' ? state.combo : [])
+              const pair = pickPair(state.motion === 'combo' ? state.combo : [])
               const ok = await startMotion('combo', 'panel', pair)
               send(res, ok ? 200 : 500, { ok, combo: pair, message })
+              return
+            }
+            if (Array.isArray(body.combo) && body.combo.length > 0) {
+              const combo = body.combo
+                .filter((id, index, arr) => MOTIONS[id] !== undefined && arr.indexOf(id) === index)
+                .slice(0, FAVORITE_MAX_AXES)
+              if (combo.length === 0) {
+                send(res, 400, { ok: false, error: '没有有效轨迹' })
+                return
+              }
+              const ok = await startMotion('combo', 'panel', combo)
+              send(res, ok ? 200 : 500, { ok, combo, message })
               return
             }
             const motion = typeof body.motion === 'string' && MOTIONS[body.motion] !== undefined ? body.motion : state.motion
@@ -1041,6 +1144,82 @@ export function apply(ctx, config = {}) {
           }
         },
       }), 'body2 gear')
+
+      httpCtx.effect(() => webServer.register({
+        kind: 'exact',
+        path: '/body2/api/favorites',
+        handler: async (req, res) => {
+          try {
+            if (req.method === 'GET') {
+              send(res, 200, { ok: true, favorites, favoriteId: currentFavoriteId(), limit: FAVORITE_LIMIT })
+              return
+            }
+            const body = await readBody(req)
+
+            if (body.clear === true) {
+              favorites = []
+              const saved = persistFavorites(favorites)
+              send(res, 200, { ok: true, saved, favorites })
+              return
+            }
+
+            if (typeof body.delete === 'string' && body.delete !== '') {
+              const before = favorites.length
+              favorites = favorites.filter((item) => item.id !== body.delete)
+              const saved = persistFavorites(favorites)
+              send(res, 200, { ok: favorites.length !== before, saved, favorites })
+              return
+            }
+
+            if (typeof body.use === 'string' && body.use !== '') {
+              const entry = favoriteById(body.use)
+              if (entry === null) {
+                send(res, 404, { ok: false, error: '池子里没有这一条' })
+                return
+              }
+              const started = await runFavorite(entry, 'favorite-panel')
+              send(res, started ? 200 : 500, { ok: started, favorite: entry, message })
+              return
+            }
+
+            if (Array.isArray(body.combo) && body.combo.length > 0) {
+              const combo = body.combo
+                .filter((id, index, arr) => MOTIONS[id] !== undefined && arr.indexOf(id) === index)
+                .slice(0, FAVORITE_MAX_AXES)
+                .sort()
+              if (combo.length === 0) {
+                send(res, 400, { ok: false, error: '没有有效轨迹' })
+                return
+              }
+              const key = comboKey(combo)
+              const existing = favoriteById(key)
+              if (existing !== null) {
+                send(res, 200, { ok: true, duplicate: existing.id, favorites })
+                return
+              }
+              if (favorites.length >= FAVORITE_LIMIT) {
+                send(res, 400, { ok: false, error: '池子满了（' + FAVORITE_LIMIT + ' 条），先删几个' })
+                return
+              }
+              const name = typeof body.name === 'string' && body.name.trim() !== ''
+                ? body.name.trim().slice(0, 24)
+                : combo.map((id) => MOTIONS[id].label).join('+')
+              const gear = Number.isFinite(body.gear)
+                ? Math.max(0, Math.min(SPEED_GEARS.length - 1, Math.round(body.gear)))
+                : null
+              const entry = { id: key, name, combo, gear }
+              favorites = favorites.concat([entry])
+              const saved = persistFavorites(favorites)
+              send(res, 200, { ok: true, saved, favorites, added: entry })
+              return
+            }
+
+            send(res, 400, { ok: false, error: '未识别的请求' })
+          } catch (error) {
+            send(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) })
+          }
+        },
+      }), 'body2 favorites')
 
       httpCtx.effect(() => webServer.register({
         kind: 'exact',

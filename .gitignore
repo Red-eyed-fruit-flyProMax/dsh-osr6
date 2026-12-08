@@ -3,6 +3,7 @@
 *.zip
 body2-roleplay.json
 body2-keywords.json
+body2-favorites.json
 .DS_Store
 Thumbs.db
 __pycache__/

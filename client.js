@@ -118,6 +118,7 @@ window.__ModuleLoader__.load({
     function Panel() {
       const [status, setStatus] = useState(null)
       const [busy, setBusy] = useState(false)
+      const [picked, setPicked] = useState([])
       const [kwStart, setKwStart] = useState('')
       const [kwStop, setKwStop] = useState('')
       const [kwFaster, setKwFaster] = useState('')
@@ -233,6 +234,18 @@ window.__ModuleLoader__.load({
         })
         setManActive(status?.manual?.active === true)
       }, [status])
+
+      // 运行中的组合反向同步到选择区，免得面板显示和实际不一致。
+      useEffect(() => {
+        const combo = status?.combo
+        if (status?.running !== true || status?.motion !== 'combo') return
+        if (!Array.isArray(combo) || combo.length === 0) return
+        setPicked((prev) => (prev.join('+') === combo.join('+') ? prev : combo.slice(0, 3)))
+      }, [status])
+
+      const togglePick = (id) => {
+        setPicked((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : prev.concat([id]).slice(0, 3)))
+      }
 
       useEffect(() => {
         if (kwLoaded) return
@@ -417,11 +430,54 @@ window.__ModuleLoader__.load({
           h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 } },
             motions.map((motion) => h('button', {
               key: motion.id,
-              style: styles.btn(status?.motion === motion.id ? 'pri' : undefined),
+              style: styles.btn(picked.includes(motion.id) ? 'pri' : undefined),
               disabled: busy,
-              onClick: () => act('start', { motion: motion.id }),
+              title: '单击选中，双击直接运行这一条',
+              onClick: () => togglePick(motion.id),
+              onDoubleClick: () => act('start', { combo: [motion.id] }),
             }, motion.label)),
           ),
+
+          h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 } },
+            h('button', {
+              style: styles.btn('pri'),
+              disabled: busy || picked.length === 0,
+              onClick: () => act('start', { combo: picked }),
+            }, '▶ 运行所选'),
+            h('button', {
+              style: styles.btn(),
+              disabled: busy || picked.length === 0,
+              onClick: () => act('favorites', { combo: picked }),
+            }, '＋ 放进池子'),
+            h('button', { style: styles.btn(), disabled: busy, onClick: () => act('start', { random: true }) }, '🎲 随机两个'),
+            h('span', { style: styles.label }, '点轨迹多选 1–3 条'),
+          ),
+
+          (status?.favorites?.length ?? 0) > 0
+            ? h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 } },
+              h('span', { style: styles.label }, '偏好池'),
+              status.favorites.map((fav) => h('div', { key: fav.id, style: { display: 'flex', alignItems: 'center', gap: 2 } },
+                h('button', {
+                  style: styles.btn(status?.favoriteId === fav.id ? 'pri' : undefined),
+                  disabled: busy,
+                  onClick: () => act('favorites', { use: fav.id }),
+                }, fav.name),
+                h('button', {
+                  style: { ...styles.btn(), padding: '3px 6px', fontSize: 11 },
+                  disabled: busy,
+                  title: '从池子移除',
+                  onClick: () => act('favorites', { delete: fav.id }),
+                }, '×'),
+              )),
+              h('span', { style: { flex: 1 } }),
+              h('button', {
+                style: { ...styles.btn(), padding: '3px 9px', fontSize: 11.5 },
+                disabled: busy,
+                onClick: () => act('favorites', { clear: true }),
+              }, '清空'),
+            )
+            : h('div', { style: { ...styles.label, marginTop: 8 } },
+              '偏好池空着：选几条轨迹后点「放进池子」，之后「随机两个」只会在池子里抽。'),
 
           h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 12 } },
             h('span', { style: styles.label }, '速度'),

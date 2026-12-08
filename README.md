@@ -129,6 +129,30 @@ cp body2-keywords.example.json body2-keywords.json
 
 ---
 
+## 偏好池
+
+7 条轨迹随机抽 2 条一共 21 种组合，靠「换模式」碰运气平均要按二十来下才遇到想要的。偏好池就是解决这个的：
+
+1. 点轨迹按钮多选（1–3 条），点「▶ 运行所选」直接跑这个组合
+2. 点「＋ 放进池子」把它收藏起来，起名会自动生成（也可以改 `body2-favorites.json`）
+3. 池子里的条目点一下就切过去，点 `×` 删除
+
+**池子非空时，「换模式」和「随机两个」只在池子里抽**，不会再抽到不想要的组合。池子空了就退回全量随机。
+
+数据存在插件目录下的 `body2-favorites.json`，这个文件不进仓库，属于个人偏好。
+
+### 接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/body2/api/favorites` | 读取池子 |
+| POST | `/body2/api/favorites` | `{combo:["sweep","twist"]}` 新增；`{use:"sweep+twist"}` 切换；`{delete:"sweep+twist"}` 删除；`{clear:true}` 清空 |
+| POST | `/body2/api/start` | `{combo:["sweep","sway"]}` 直接运行指定组合 |
+
+组合与顺序无关，`sweep+twist` 和 `twist+sweep` 是同一条。
+
+---
+
 ## 面板
 
 右栏侧边栏，四张卡：**串口 / 动作 / 角色扮演预设 / 关键词设置**。
