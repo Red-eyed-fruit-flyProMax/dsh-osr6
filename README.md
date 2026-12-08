@@ -61,31 +61,6 @@ irm https://cdn.jsdelivr.net/gh/Red-eyed-fruit-flyProMax/dsh-osr6@main/install.p
 
 ---
 
-## 安装
-
-### 方式一：交给 AI 装（推荐）
-
-解压到固定目录，比如 `C:\DSH-plugins\dsh-osr6ai2`，然后把 `给AI的安装说明.md` 一起发给 AI，它照着做就行。
-
-### 方式二：自己装
-
-1. 解压到固定目录，例如：
-
-```
-C:\DSH-plugins\dsh-osr6ai2\
-```
-
-2. 打开 DSH，在设置里启用插件管理器，然后用插件管理工具安装这个本地包：
-
-```
-install_bundle  target = link:C:/DSH-plugins/dsh-osr6ai2
-```
-
-> Windows 路径在 link 里要用正斜杠 `/`。
-
-3. 安装完成后插件会自动挂载，右栏出现「外接躯体 2.0」面板。
-
----
 
 ## 串口配置
 
