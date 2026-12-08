@@ -1,5 +1,5 @@
 /**
- * 外接躯体 2.0 — keyword-driven OSR6 control.
+ * 外接躯体 4.0 — keyword-driven OSR6 control.
  *
  * The motion runs inside the Host (not the browser), so a keyword in chat is
  * enough to move the device even when no panel is open.
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { readFileSync, writeFileSync } from 'node:fs'
 
-export const name = 'body2'
+export const name = 'osr6'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const helperPath = path.join(here, 'helper.ps1')
@@ -661,7 +661,7 @@ export function apply(ctx, config = {}) {
     }
     parts.push('速度 ' + gearRate() + '×（第' + (state.gear + 1) + '档 / 共' + SPEED_GEARS.length + '档）')
     parts.push(settings.port + ' 已连接')
-    return '[外接躯体2.0] 当前状态：' + parts.join(' · ')
+    return '[外接躯体4.0] 当前状态：' + parts.join(' · ')
   }
 
   function pickRandomPair(exclude) {

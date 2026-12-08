@@ -1,4 +1,4 @@
-﻿# dsh-osr6ai2 一键安装（Windows / PowerShell）
+﻿﻿# dsh-osr6 一键安装（Windows / PowerShell）
 #
 # 远程安装（一条命令）：
 #   irm https://raw.githubusercontent.com/Red-eyed-fruit-flyProMax/dsh-osr6/main/install.ps1 | iex
@@ -34,7 +34,7 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
 $repoUser = 'Red-eyed-fruit-flyProMax'
 $repoName = 'dsh-osr6'
-$pkgName = 'dsh-osr6ai2'
+$pkgName = 'dsh-osr6'
 
 function Say($text, $color = 'Gray') { Write-Host $text -ForegroundColor $color }
 function Ok($text) { Say ("  [OK] " + $text) 'Green' }
@@ -42,7 +42,7 @@ function Warn($text) { Say ("  [!!] " + $text) 'Yellow' }
 function Fail($text) { Say ("  [xx] " + $text) 'Red' }
 
 Say ""
-Say "  dsh-osr6ai2 一键安装" 'Cyan'
+Say "  dsh-osr6 一键安装" 'Cyan'
 Say "  ------------------------------------"
 
 # ---------------- 1. 拿到插件文件 ----------------
@@ -68,7 +68,7 @@ if ($localMode) {
     }
 } else {
     Say "  源: GitHub（自动挑选可用线路）" 'DarkGray'
-    $zip = Join-Path $env:TEMP ('osr6ai2-' + [guid]::NewGuid().ToString('N') + '.zip')
+    $zip = Join-Path $env:TEMP ('osr6-' + [guid]::NewGuid().ToString('N') + '.zip')
     $templates = @(
         "https://codeload.github.com/{0}/{1}/zip/refs/heads/{2}",
         "https://ghproxy.net/https://github.com/{0}/{1}/archive/refs/heads/{2}.zip",
@@ -101,7 +101,7 @@ if ($localMode) {
         exit 1
     }
 
-    $tmp = Join-Path $env:TEMP ('osr6ai2-' + [guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path $env:TEMP ('osr6-' + [guid]::NewGuid().ToString('N'))
     Expand-Archive -Path $zip -DestinationPath $tmp -Force
     $inner = Get-ChildItem $tmp -Directory | Select-Object -First 1
     if (-not $inner) { Fail "压缩包结构异常"; exit 1 }
@@ -274,5 +274,5 @@ Say ("    配置目录   " + $ProfileDir) 'White'
 Say ("    配置备份   " + (Split-Path $backup -Leaf)) 'DarkGray'
 Say ""
 Say "  注意：一个 COM 口同时只能被一个程序占用。" 'DarkYellow'
-Say "  卸载：从 package.json 删掉依赖和 bundles 里的 dsh-osr6ai2，再删插件目录。" 'DarkGray'
+Say "  卸载：从 package.json 删掉依赖和 bundles 里的 dsh-osr6，再删插件目录。" 'DarkGray'
 Say ""

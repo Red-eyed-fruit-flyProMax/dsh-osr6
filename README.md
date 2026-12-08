@@ -1,4 +1,4 @@
-# dsh-osr6ai2 — 关键词驱动的六轴设备控制插件
+# dsh-osr6 — 关键词驱动的六轴设备控制插件
 
 给 **DSH NEXT** 用的 Cordis 插件。你在对话里说话，插件从消息里认出关键词，直接通过串口驱动 TCode 协议六轴设备。
 
@@ -21,7 +21,7 @@ irm https://raw.githubusercontent.com/Red-eyed-fruit-flyProMax/dsh-osr6/main/ins
 
 装好之后**完全退出 DSH 再打开**，侧边栏会出现「外接躯体」面板。
 
-脚本做四件事：下载仓库 → 解压到 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6ai2` → 写进 DSH 配置的 `package.json`（依赖 + bundles）→ 建依赖链接。改配置前会留一份 `package.json.bak-osr6-时间戳`。
+脚本做四件事：下载仓库 → 解压到 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6` → 写进 DSH 配置的 `package.json`（依赖 + bundles）→ 建依赖链接。改配置前会留一份 `package.json.bak-osr6-时间戳`。
 
 打不开的话（`raw.githubusercontent.com` 在国内多数网络被阻断，DNS 会返回 127.0.0.1），用下面任意一条。
 
@@ -45,7 +45,7 @@ $z="$env:TEMP\osr6.zip";$d="$env:TEMP\osr6-src";iwr https://codeload.github.com/
 
 ### 手动安装（不想跑脚本）
 
-1. 下载仓库 zip，解压到 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6ai2`
+1. 下载仓库 zip，解压到 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6`
 2. 在 DSH 里让 AI 执行：`install_bundle  target = link:<上面那个目录，斜杠用 />`
 3. 重启 DSH
 
@@ -54,12 +54,12 @@ $z="$env:TEMP\osr6.zip";$d="$env:TEMP\osr6-src";iwr https://codeload.github.com/
 | 参数 | 作用 |
 |---|---|
 | `-Profile <目录>` | 自动找不到 DSH 配置目录时手动指定，例如 `D:\你的\profiles\desktop` |
-| `-Dest <目录>` | 插件落地目录，默认 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6ai2` |
+| `-Dest <目录>` | 插件落地目录，默认 `%LOCALAPPDATA%\DSH-plugins\dsh-osr6` |
 | `-NoPnpm` | 不跑 `pnpm install`，直接建目录链接 |
 
 ### 卸载
 
-从 DSH 配置目录的 `package.json` 里删掉 `dependencies` 的 `dsh-osr6ai2`、`dsh.profile.bundles` 里的 `dsh-osr6ai2`，再删掉插件目录。
+从 DSH 配置目录的 `package.json` 里删掉 `dependencies` 的 `dsh-osr6`、`dsh.profile.bundles` 里的 `dsh-osr6`，再删掉插件目录。
 
 ---
 
@@ -82,8 +82,8 @@ $z="$env:TEMP\osr6.zip";$d="$env:TEMP\osr6-src";iwr https://codeload.github.com/
 
 ```yaml
 - insert:
-    - id: osr6ai2
-      name: 'dsh-osr6ai2'
+    - id: osr6
+      name: 'dsh-osr6'
       config:
         port: COM4
 ```

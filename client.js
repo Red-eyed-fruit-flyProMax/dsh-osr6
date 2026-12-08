@@ -1,10 +1,10 @@
 /**
- * Client half: 外接躯体 2.0 — status + manual axes + role-play preset + keywords.
+ * Client half: 外接躯体 4.0 — status + manual axes + role-play preset + keywords.
  *
  * @author B站UP红眼果蝇ProMax
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-osr6ai2',
+  id: 'dsh-osr6',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -408,7 +408,7 @@ window.__ModuleLoader__.load({
 
       return h('div', { style: styles.page },
         h('style', null, RANGE_CSS),
-        h('div', { style: styles.title }, '外接躯体 2.0'),
+        h('div', { style: styles.title }, '外接躯体 4.0'),
         h('div', { style: styles.sub }, '关键词驱动 · 聊天里说到就动 · 宿主直接控制串口'),
 
         h('div', { style: { ...styles.card, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
@@ -832,7 +832,7 @@ window.__ModuleLoader__.load({
           name: 'sidebar.panellist',
           id: 'body2-panel',
           order: 47,
-          label: '外接躯体 2.0',
+          label: '外接躯体 4.0',
         }, PanelIcon))
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'body2-panel' }, Panel))
         ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({

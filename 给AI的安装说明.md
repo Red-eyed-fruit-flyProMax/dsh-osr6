@@ -1,6 +1,6 @@
 # 给 AI 的安装说明
 
-你收到的压缩包是一个 **DSH NEXT Cordis 插件**（`dsh-osr6ai2`）。
+你收到的压缩包是一个 **DSH NEXT Cordis 插件**（`dsh-osr6`）。
 请按下面的步骤装到用户的 DSH 里，不需要用户懂技术。
 
 ---
@@ -20,7 +20,7 @@
 建议路径（任选，**不要放 Program Files**，插件要往自己目录写配置文件）：
 
 ```
-C:\DSH-plugins\dsh-osr6ai2\
+C:\DSH-plugins\dsh-osr6\
 ```
 
 解压后目录里应该有这些文件：
@@ -35,7 +35,7 @@ README.md
 给AI的安装说明.md
 ```
 
-**核对完整性**：`package.json` 的 `name` 必须是 `dsh-osr6ai2`，`version` 是 `3.1.0`。
+**核对完整性**：`package.json` 的 `name` 必须是 `dsh-osr6`，`version` 是 `4.0.0`。
 
 ---
 
@@ -45,7 +45,7 @@ README.md
 
 ```
 action = install_bundle
-target = link:C:/DSH-plugins/dsh-osr6ai2
+target = link:C:/DSH-plugins/dsh-osr6
 ```
 
 注意：
@@ -68,8 +68,8 @@ action = list_plugins
 
 ```json
 {
-  "entryId": "include:osr6ai2",
-  "moduleName": "dsh-osr6ai2",
+  "entryId": "include:osr6",
+  "moduleName": "dsh-osr6",
   "enabled": true,
   "fiberPhase": "active"
 }
@@ -90,8 +90,8 @@ action = list_plugins
 
 ```yaml
 - insert:
-    - id: osr6ai2
-      name: 'dsh-osr6ai2'
+    - id: osr6
+      name: 'dsh-osr6'
       config:
         port: COM5
 ```
@@ -111,12 +111,12 @@ action = list_plugins
 
 **手动安装（兜底）**
 
-1. 把包放到 DSH 的 profile `node_modules` 可见的位置，或直接把整个目录复制进 `<profile>/node_modules/dsh-osr6ai2`
+1. 把包放到 DSH 的 profile `node_modules` 可见的位置，或直接把整个目录复制进 `<profile>/node_modules/dsh-osr6`
 2. 在该 profile 的 `package.json` 里加两条：
 
 ```json
-"dependencies": { "dsh-osr6ai2": "link:C:/DSH-plugins/dsh-osr6ai2" },
-"dsh": { "profile": { "bundles": [ "...", "dsh-osr6ai2" ] } }
+"dependencies": { "dsh-osr6": "link:C:/DSH-plugins/dsh-osr6" },
+"dsh": { "profile": { "bundles": [ "...", "dsh-osr6" ] } }
 ```
 
 3. 把 `cordis.patch.yml` 的内容追加到该 profile 的 `cordis.patch.yml`
@@ -125,7 +125,7 @@ action = list_plugins
 
 ## 6. 装好之后告诉用户什么
 
-- 右栏会出现「外接躯体 2.0」面板（串口 / 动作 / 角色扮演预设 / 关键词设置四张卡，后三张默认折叠）
+- 右栏会出现「外接躯体 4.0」面板（串口 / 动作 / 角色扮演预设 / 关键词设置四张卡，后三张默认折叠）
 - 插设备、选对 COM 口、点「连接」
 - 之后在对话里说关键词就能控制设备（关键词可在面板里改）
 - 动作卡下半部分是六轴手动控轴，拖动滑块直接控制；说「停」或点「退出手动」回到关键词模式
