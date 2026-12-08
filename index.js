@@ -563,7 +563,11 @@ export function apply(ctx, config = {}) {
     const banned = new Set(Array.isArray(exclude) ? exclude : [])
     const fixed = state.fixed.filter((id) => MOTIONS[id] !== undefined).slice(0, 1)
     const pool = state.pool.filter((id) => MOTIONS[id] !== undefined)
-    const candidates = pool.filter((id) => !fixed.includes(id) && !banned.has(id))
+    const available = pool.filter((id) => !fixed.includes(id))
+    // 换模式时会排除当前组合；如果排除完就没得挑了，允许重复用同一条，
+    // 否则「候选只有一条」时换模式会把随机项丢掉，变成只剩固定项。
+    let candidates = available.filter((id) => !banned.has(id))
+    if (candidates.length === 0) candidates = available
     if (fixed.length === 0 && candidates.length === 0) return pickRandomPair(exclude)
     if (fixed.length === 0) {
       return [candidates[Math.floor(Math.random() * candidates.length)]]
