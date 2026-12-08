@@ -1,6 +1,6 @@
 {
   "name": "dsh-osr6ai2",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "type": "module",
   "description": "外接躯体 2.0 / 3.0（osr6AI2）：关键词驱动的 OSR6 控制 + 六轴手动控轴｜B站UP红眼果蝇ProMax制作",
   "main": "index.js",

@@ -119,6 +119,7 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = useState(null)
       const [busy, setBusy] = useState(false)
       const [picked, setPicked] = useState([])
+      const [fixedSel, setFixedSel] = useState(null)
       const [kwStart, setKwStart] = useState('')
       const [kwStop, setKwStop] = useState('')
       const [kwFaster, setKwFaster] = useState('')
@@ -235,11 +236,13 @@ window.__ModuleLoader__.load({
         setManActive(status?.manual?.active === true)
       }, [status])
 
-      // 固定模式：选择区跟固定动作保持一致；随机模式：跟随当前运行的组合。
+      // 固定模式：固定项与候选池跟着服务端走；随机模式：跟随当前运行的组合。
       useEffect(() => {
         if (status?.mode === 'fixed') {
           const fixed = Array.isArray(status?.fixed) ? status.fixed : []
-          setPicked((prev) => (prev.join('+') === fixed.join('+') ? prev : fixed.slice(0, 2)))
+          setFixedSel((prev) => (prev === (fixed[0] ?? null) ? prev : (fixed[0] ?? null)))
+          const pool = Array.isArray(status?.pool) ? status.pool : []
+          setPicked((prev) => (prev.join('+') === pool.join('+') ? prev : pool.slice(0, 3)))
           return
         }
         const combo = status?.combo
@@ -448,31 +451,61 @@ window.__ModuleLoader__.load({
               style: styles.btn(mode === 'fixed' ? 'pri' : undefined),
               disabled: busy,
               onClick: () => setMode('fixed'),
-            }, '我的选择'),
+            }, '固定＋随机'),
             h('span', { style: styles.label },
               mode === 'fixed'
-                ? '先在下面选几条，再决定是固定跑还是在里面随机'
+                ? '选一条固定项，再选几条候选，运行时从候选里随机配一条'
                 : '随机两个（池子非空时只在池里抽）'),
           ),
 
-          h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 } },
-            motions.map((motion) => h('button', {
-              key: motion.id,
-              style: styles.btn(picked.includes(motion.id) ? 'pri' : undefined),
-              disabled: busy,
-              title: mode === 'fixed' ? '单击选中作为固定动作，双击直接运行这一条' : '单击选中，双击直接运行这一条',
-              onClick: () => togglePick(motion.id),
-              onDoubleClick: () => act('start', { combo: [motion.id] }),
-            }, motion.label)),
-          ),
+          mode === 'fixed'
+            ? h('div', null,
+              h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 } },
+                h('span', { style: styles.label }, '固定'),
+                motions.map((motion) => h('button', {
+                  key: 'f-' + motion.id,
+                  style: styles.btn(fixedSel === motion.id ? 'pri' : undefined),
+                  disabled: busy,
+                  title: '单击设为固定项，再点一次取消',
+                  onClick: () => setFixedSel((prev) => (prev === motion.id ? null : motion.id)),
+                }, motion.label)),
+                h('span', { style: styles.label }, fixedSel === null ? '未选' : '一条'),
+              ),
+              h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 6 } },
+                h('span', { style: styles.label }, '候选'),
+                motions.map((motion) => h('button', {
+                  key: 'p-' + motion.id,
+                  style: styles.btn(picked.includes(motion.id) ? 'pri' : undefined),
+                  disabled: busy,
+                  title: '选进候选池，运行时从这里随机挑一条',
+                  onClick: () => togglePick(motion.id),
+                  onDoubleClick: () => act('start', { combo: [motion.id] }),
+                }, motion.label)),
+                h('span', { style: styles.label }, '已选 ' + picked.length + ' 条'),
+              ),
+            )
+            : h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 } },
+              motions.map((motion) => h('button', {
+                key: motion.id,
+                style: styles.btn(picked.includes(motion.id) ? 'pri' : undefined),
+                disabled: busy,
+                title: '单击选中，双击直接运行这一条',
+                onClick: () => togglePick(motion.id),
+                onDoubleClick: () => act('start', { combo: [motion.id] }),
+              }, motion.label)),
+            ),
 
           h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 } },
             mode === 'fixed'
               ? h('button', {
                 style: styles.btn('pri'),
-                disabled: busy || picked.length === 0,
-                onClick: () => act('start', { fixed: picked }),
-              }, '▶ 固定跑')
+                disabled: busy || (fixedSel === null && picked.length === 0),
+                onClick: () => act('start', {
+                  fixedPlusRandom: true,
+                  fixed: fixedSel === null ? [] : [fixedSel],
+                  pool: picked,
+                }),
+              }, '▶ 固定＋随机')
               : h('button', {
                 style: styles.btn('pri'),
                 disabled: busy,
@@ -481,9 +514,9 @@ window.__ModuleLoader__.load({
             mode === 'fixed'
               ? h('button', {
                 style: styles.btn(),
-                disabled: busy || picked.length === 0,
-                onClick: () => act('start', { random: true }),
-              }, '🎲 在里面随机')
+                disabled: busy || fixedSel === null,
+                onClick: () => act('start', { fixedOnly: true, fixed: [fixedSel], pool: picked }),
+              }, '▶ 只跑固定')
               : h('button', {
                 style: styles.btn(),
                 disabled: busy || picked.length === 0,

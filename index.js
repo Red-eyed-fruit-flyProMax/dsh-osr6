@@ -64,7 +64,9 @@ export function apply(ctx, config = {}) {
     // 'random' = 随机两个（池子非空时在池里抽）
     // 'fixed'  = 我选中的固定动作 + 随机补一条
     mode: 'random',
+    // 固定项（最多一条）与候选池（随机挑一条）分开存
     fixed: [],
+    pool: [],
     gear: DEFAULT_GEAR,
     phase: 0,
     lastTick: 0,
@@ -546,27 +548,34 @@ export function apply(ctx, config = {}) {
     const list = Array.isArray(input) ? input : []
     return list
       .filter((id, index, arr) => MOTIONS[id] !== undefined && arr.indexOf(id) === index)
-      .slice(0, FAVORITE_MAX_AXES - 1)
+      .slice(0, 1)
   }
 
-  // 在用户选中的轨迹里随机挑：够两条就挑两条，只有一条就跑那一条。
-  function pickFromSelected(exclude) {
-    const banned = new Set(Array.isArray(exclude) ? exclude : [])
-    const selected = state.fixed
-      .filter((id) => MOTIONS[id] !== undefined)
+  function normalizePool(input) {
+    const list = Array.isArray(input) ? input : []
+    return list
+      .filter((id, index, arr) => MOTIONS[id] !== undefined && arr.indexOf(id) === index)
       .slice(0, FAVORITE_MAX_AXES)
-    if (selected.length === 0) return pickRandomPair(exclude)
-    if (selected.length === 1) return selected.slice()
-    const usable = selected.filter((id) => !banned.has(id))
-    const from = usable.length >= 2 ? usable : selected
-    const first = from[Math.floor(Math.random() * from.length)]
-    const rest = from.filter((id) => id !== first)
-    return [first, rest[Math.floor(Math.random() * rest.length)]]
+  }
+
+  // 固定项 + 候选池里随机挑一条。候选里如果只剩固定项自己，就不补。
+  function pickFixedPlusOne(exclude) {
+    const banned = new Set(Array.isArray(exclude) ? exclude : [])
+    const fixed = state.fixed.filter((id) => MOTIONS[id] !== undefined).slice(0, 1)
+    const pool = state.pool.filter((id) => MOTIONS[id] !== undefined)
+    const candidates = pool.filter((id) => !fixed.includes(id) && !banned.has(id))
+    if (fixed.length === 0 && candidates.length === 0) return pickRandomPair(exclude)
+    if (fixed.length === 0) {
+      return [candidates[Math.floor(Math.random() * candidates.length)]]
+    }
+    if (candidates.length === 0) return fixed.slice()
+    const spare = candidates[Math.floor(Math.random() * candidates.length)]
+    return fixed.concat([spare])
   }
 
   // 池子非空时只在池里抽，池空退回全量随机。
   function pickPair(exclude) {
-    if (state.mode === 'fixed') return pickFromSelected(exclude)
+    if (state.mode === 'fixed') return pickFixedPlusOne(exclude)
     const banned = new Set(Array.isArray(exclude) ? exclude : [])
     const bannedKey = [...banned].sort().join('+')
     if (favorites.length > 0) {
@@ -1006,6 +1015,7 @@ export function apply(ctx, config = {}) {
             favoriteLimit: FAVORITE_LIMIT,
             mode: state.mode,
             fixed: state.fixed,
+            pool: state.pool,
           })
         },
       }), 'body2 status')
@@ -1155,11 +1165,27 @@ export function apply(ctx, config = {}) {
         handler: async (req, res) => {
           try {
             const body = await readBody(req)
-            if (Array.isArray(body.fixed)) {
-              state.fixed = normalizeFixed(body.fixed)
+            if (body.fixedPlusRandom === true) {
+              if (Array.isArray(body.fixed)) state.fixed = normalizeFixed(body.fixed)
+              if (Array.isArray(body.pool)) state.pool = normalizePool(body.pool)
+              state.mode = 'fixed'
+              if (state.fixed.length === 0 && state.pool.length === 0) {
+                send(res, 400, { ok: false, error: '固定项和候选都是空的' })
+                return
+              }
+              const combo = pickFixedPlusOne()
+              message = '固定＋随机：' + combo.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' + ')
+              const ok = await startMotion('combo', 'panel', combo)
+              send(res, ok ? 200 : 500, { ok, combo, message })
+              return
+            }
+
+            if (body.fixedOnly === true || Array.isArray(body.fixed)) {
+              if (Array.isArray(body.fixed)) state.fixed = normalizeFixed(body.fixed)
+              if (Array.isArray(body.pool)) state.pool = normalizePool(body.pool)
               state.mode = 'fixed'
               if (state.fixed.length === 0) {
-                send(res, 400, { ok: false, error: '没选任何轨迹' })
+                send(res, 400, { ok: false, error: '还没选固定项' })
                 return
               }
               const combo = state.fixed.slice()
@@ -1230,10 +1256,14 @@ export function apply(ctx, config = {}) {
             if (Array.isArray(body.fixed)) {
               state.fixed = normalizeFixed(body.fixed)
             }
+            if (Array.isArray(body.pool)) {
+              state.pool = normalizePool(body.pool)
+            }
+            const fixedLabel = state.fixed.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' + ')
+            const poolLabel = state.pool.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' / ')
             message = state.mode === 'fixed'
-              ? '模式：我的选择' + (state.fixed.length > 0
-                ? '（已选 ' + state.fixed.map((id) => (MOTIONS[id] ? MOTIONS[id].label : id)).join(' + ') + '）'
-                : '（还没选轨迹）')
+              ? '模式：固定＋随机（固定 ' + (fixedLabel === '' ? '未选' : fixedLabel)
+                + '；候选 ' + (poolLabel === '' ? '空' : poolLabel) + '）'
               : '模式：全随机'
             send(res, 200, { ok: true, mode: state.mode, fixed: state.fixed, message })
           } catch (error) {

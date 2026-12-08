@@ -136,18 +136,25 @@ cp body2-keywords.example.json body2-keywords.json
 | 模式 | 行为 |
 |---|---|
 | **全随机** | 从全部轨迹里随机两个；池子非空时只在池子里抽 |
-| **我的选择** | 先在面板上选 1–3 条，然后有两个入口 |
+| **固定＋随机** | 固定项（单选）配一条从候选池里随机挑的 |
 
-「我的选择」模式下的两个入口：
+「固定＋随机」模式下面板分两块选：
 
 ```
-▶ 固定跑        严格按选中的跑，不掺随机
-🎲 在里面随机    从选中的这几条里随机挑两条
+固定   点一条设为固定项，再点一次取消
+候选   选进来当候选池，运行时从这里随机挑一条
 ```
 
-所以同一个选择集，可以是固定不变的一套，也可以是来回变化的一套，取决于你点哪个。
+然后两个入口：
 
-关键词里的「换模式」跟着当前模式走：全随机换另一对，我的选择就在选中集里重抽。选择集为空时自动退回随机两个。
+```
+▶ 固定＋随机    固定项 + 候选里随机一条
+▶ 只跑固定      只跑固定项那一条
+```
+
+举个小例：固定选「上下扫」，候选选「扭转 / 画圆 / 侧倾」，每按一次就是「上下扫 + 三者之一」。候选里如果混进了固定项本身不会重复加；固定项没选就只跑随机那一条。
+
+关键词里的「换模式」跟着当前模式走：全随机换另一对，固定＋随机只重抽候选那一条、固定项不动。
 
 ---
 
@@ -169,8 +176,8 @@ cp body2-keywords.example.json body2-keywords.json
 |---|---|---|
 | GET | `/body2/api/favorites` | 读取池子 |
 | POST | `/body2/api/favorites` | `{combo:["sweep","twist"]}` 新增；`{use:"sweep+twist"}` 切换；`{delete:"sweep+twist"}` 删除；`{clear:true}` 清空 |
-| POST | `/body2/api/start` | `{combo:["sweep","sway"]}` 直接运行指定组合；`{fixed:["sweep"]}` 按固定＋随机开跑 |
-| GET/POST | `/body2/api/mode` | `{mode:"fixed", fixed:["sweep"]}` 设置模式；不传则读取 |
+| POST | `/body2/api/start` | `{combo:["sweep","sway"]}` 直接运行指定组合；`{fixedPlusRandom:true, fixed:["sweep"], pool:["twist","circle"]}` 固定＋随机；`{fixedOnly:true, fixed:["sweep"]}` 只跑固定 |
+| GET/POST | `/body2/api/mode` | `{mode:"fixed", fixed:["sweep"], pool:["twist","roll"]}` 设置模式与选择；不传则读取 |
 
 组合与顺序无关，`sweep+twist` 和 `twist+sweep` 是同一条。
 
